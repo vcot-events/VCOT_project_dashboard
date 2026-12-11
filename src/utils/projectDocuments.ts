@@ -223,7 +223,9 @@ function dateForTemplate(value: string) {
 }
 
 async function fetchTemplate(fileName: string) {
-  const response = await fetch(`/templates/${encodeURIComponent(fileName)}`);
+  const response = await fetch(
+    `${import.meta.env.BASE_URL}templates/${encodeURIComponent(fileName)}`,
+  );
   if (!response.ok) {
     throw new Error(`Template not found: ${fileName}`);
   }

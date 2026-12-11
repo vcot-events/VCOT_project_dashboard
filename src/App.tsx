@@ -240,7 +240,7 @@ export default function App() {
     <div className="app">
       <img
         className="banner"
-        src="/transformational-light-burst-banner.png"
+        src={`${import.meta.env.BASE_URL}transformational-light-burst-banner.png`}
         alt="Transformational light burst banner"
       />
       <main className="section-panel" key={view.name}>
