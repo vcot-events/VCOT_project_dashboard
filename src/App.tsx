@@ -28,16 +28,62 @@ type View =
   | { name: "quality"; projectId: string }
   | { name: "handoff"; projectId: string };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function asArray<T>(value: unknown, fallback: T[] = []): T[] {
+  return Array.isArray(value) ? (value as T[]) : fallback;
+}
+
+function normalizeProject(value: unknown): Project | null {
+  if (!isRecord(value) || typeof value.id !== "string" || typeof value.name !== "string") {
+    return null;
+  }
+
+  const defaults = createEmptyProject();
+  const project = { ...defaults, ...value } as Project;
+  project.sourceFiles = asArray(value.sourceFiles, defaults.sourceFiles);
+  project.teamMembers = asArray<Record<string, unknown>>(value.teamMembers).map((member) => ({
+    ...member,
+    tasksManaged: asArray<string>(member.tasksManaged),
+    tasksSupported: asArray<string>(member.tasksSupported),
+  })) as Project["teamMembers"];
+  project.stakeholders = asArray(value.stakeholders, defaults.stakeholders);
+  project.milestones = asArray(value.milestones, defaults.milestones);
+  project.raciRows = asArray<Record<string, unknown>>(value.raciRows).map((row) => ({
+    ...row,
+    assignments: asArray(row.assignments),
+  })) as Project["raciRows"];
+  project.raidItems = asArray(value.raidItems, defaults.raidItems);
+  project.lssChecklistItems = asArray(value.lssChecklistItems, defaults.lssChecklistItems);
+  project.lessonsLearned = asArray(value.lessonsLearned, defaults.lessonsLearned);
+  project.documentsGenerated = asArray(value.documentsGenerated, defaults.documentsGenerated);
+  project.sipoc = {
+    ...defaults.sipoc,
+    ...(isRecord(value.sipoc) ? value.sipoc : {}),
+    suppliers: asArray(isRecord(value.sipoc) ? value.sipoc.suppliers : undefined),
+    inputs: asArray(isRecord(value.sipoc) ? value.sipoc.inputs : undefined),
+    processSteps: asArray(isRecord(value.sipoc) ? value.sipoc.processSteps : undefined),
+    outputs: asArray(isRecord(value.sipoc) ? value.sipoc.outputs : undefined),
+    customers: asArray(isRecord(value.sipoc) ? value.sipoc.customers : undefined),
+  };
+  project.dmaicSummaries = {
+    ...defaults.dmaicSummaries,
+    ...(isRecord(value.dmaicSummaries) ? value.dmaicSummaries : {}),
+  };
+  return project;
+}
+
 function loadProjects(): Project[] {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return placeholderProjects;
     const parsed = JSON.parse(raw) as unknown;
-    if (Array.isArray(parsed) && parsed.every((item) => {
-      const project = item as Project;
-      return typeof project?.id === "string" && typeof project?.name === "string";
-    })) {
-      const savedProjects = parsed as Project[];
+    if (Array.isArray(parsed)) {
+      const savedProjects = parsed
+        .map(normalizeProject)
+        .filter((project): project is Project => project !== null);
       const seenExample = new Set<string>();
       return savedProjects.filter((project) => {
         const isBuiltInExample =
